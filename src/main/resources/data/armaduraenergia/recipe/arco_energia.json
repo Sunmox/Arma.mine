@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "F": {
+      "item": "minecraft:iron_ingot"
+    },
+    "X": {
+      "item": "minecraft:bow"
+    }
+  },
+  "pattern": [
+    "FFF",
+    "FXF",
+    "FFF"
+  ],
+  "result": {
+    "id": "armaduraenergia:arco_energia",
+    "count": 1
+  }
+}
