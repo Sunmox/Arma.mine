@@ -2,6 +2,7 @@ package com.jheffer.armaduraenergia;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -48,11 +49,12 @@ public class ArmaduraEnergia {
     static final DeferredItem<Item> CALCA = peca("calca_energia", ArmorItem.Type.LEGGINGS);
     static final DeferredItem<Item> BOTAS = peca("botas_energia", ArmorItem.Type.BOOTS);
     static final DeferredItem<Item> ARCO = ITEMS.register("arco_energia",
-            () -> new ArcoEnergia(new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.EPIC)));
+            () -> new ArcoEnergia(new Item.Properties().stacksTo(1).component(DataComponents.TOOL, ArcoEnergia.ferramenta()).fireResistant().rarity(Rarity.EPIC)));
 
     private static DeferredItem<Item> peca(String nome, ArmorItem.Type tipo) {
         return ITEMS.register(nome, () -> new PecaArmadura(FERRO_ENERGIA, tipo, new Item.Properties()
-                .durability(tipo.getDurability(60)).fireResistant().rarity(Rarity.EPIC)));
+                .durability(tipo.getDurability(60))
+                .component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false).fireResistant().rarity(Rarity.EPIC)));
     }
 
     public ArmaduraEnergia(IEventBus bus) {
@@ -61,6 +63,8 @@ public class ArmaduraEnergia {
         ITEMS.register(bus);
         bus.addListener(this::abaCriativa);
         NeoForge.EVENT_BUS.addListener(this::reduzirDano);
+        NeoForge.EVENT_BUS.addListener(PoderesDivinos::aoAtualizar);
+        NeoForge.EVENT_BUS.addListener(PoderesDivinos::aoSair);
     }
 
     private void abaCriativa(BuildCreativeModeTabContentsEvent e) {
