@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "armaduraenergia:item/arco_energia_fase4"
+  }
+}

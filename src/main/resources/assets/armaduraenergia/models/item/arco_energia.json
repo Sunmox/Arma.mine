@@ -2,5 +2,35 @@
   "parent": "minecraft:item/handheld",
   "textures": {
     "layer0": "armaduraenergia:item/arco_energia"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "armaduraenergia:puxando": 1,
+        "armaduraenergia:carga": 0
+      },
+      "model": "armaduraenergia:item/arco_energia_fase1"
+    },
+    {
+      "predicate": {
+        "armaduraenergia:puxando": 1,
+        "armaduraenergia:carga": 0.3
+      },
+      "model": "armaduraenergia:item/arco_energia_fase2"
+    },
+    {
+      "predicate": {
+        "armaduraenergia:puxando": 1,
+        "armaduraenergia:carga": 0.65
+      },
+      "model": "armaduraenergia:item/arco_energia_fase3"
+    },
+    {
+      "predicate": {
+        "armaduraenergia:puxando": 1,
+        "armaduraenergia:carga": 1.0
+      },
+      "model": "armaduraenergia:item/arco_energia_fase4"
+    }
+  ]
 }

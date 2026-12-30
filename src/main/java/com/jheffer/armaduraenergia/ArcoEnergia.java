@@ -14,6 +14,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
@@ -37,8 +38,6 @@ import net.neoforged.neoforge.common.ItemAbility;
 import java.util.List;
 
 public class ArcoEnergia extends Item {
-    static final int MAXIMO = 1000;
-    static final int CUSTO = 100;
     static final float DANO = 10000.0F;
     static final double ALCANCE = 128.0;
 
@@ -46,22 +45,36 @@ public class ArcoEnergia extends Item {
         super(props);
     }
 
-    static int energia(ItemStack s) {
-        return s.getOrDefault(ArmaduraEnergia.ENERGIA.get(), MAXIMO);
+    // Segurar junta energia; soltar atira. O dano e sempre o mesmo.
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        player.startUsingItem(hand);
+        return InteractionResultHolder.consume(player.getItemInHand(hand));
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack arco = player.getItemInHand(hand);
-        boolean criativo = player.getAbilities().instabuild;
-        if (!criativo && energia(arco) < CUSTO) return InteractionResultHolder.fail(arco);
+    public int getUseDuration(ItemStack stack, LivingEntity quem) { return 72000; }
 
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) { return UseAnim.BOW; }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity quem, ItemStack stack, int restante) {
+        if (level instanceof ServerLevel server && quem instanceof Player player) {
+            AnimacaoDivina.carregando(server, player, getUseDuration(stack, quem) - restante);
+        }
+    }
+
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity quem, int restante) {
+        if (!(quem instanceof Player player)) return;
         if (level instanceof ServerLevel server) {
             atirar(server, player);
-            if (!criativo) arco.set(ArmaduraEnergia.ENERGIA.get(), energia(arco) - CUSTO);
+            if (getUseDuration(stack, quem) - restante >= AnimacaoDivina.CHEIO) {
+                AnimacaoDivina.disparoCarregado(server, player);
+            }
         }
         player.getCooldowns().addCooldown(this, 10);
-        return InteractionResultHolder.sidedSuccess(arco, level.isClientSide);
     }
 
     private void atirar(ServerLevel level, Player player) {
@@ -156,30 +169,13 @@ public class ArcoEnergia extends Item {
         return InteractionResult.PASS;
     }
 
-    // Recarrega sozinho: 20 de energia por segundo.
-    @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (!level.isClientSide && level.getGameTime() % 20 == 0 && energia(stack) < MAXIMO) {
-            stack.set(ArmaduraEnergia.ENERGIA.get(), Math.min(MAXIMO, energia(stack) + 20));
-        }
-    }
-
     @Override
     public boolean shouldCauseReequipAnimation(ItemStack antes, ItemStack depois, boolean trocouSlot) {
         return trocouSlot || antes.getItem() != depois.getItem();
     }
 
     @Override
-    public boolean isBarVisible(ItemStack s) { return true; }
-
-    @Override
-    public int getBarWidth(ItemStack s) { return Math.round(13.0F * energia(s) / MAXIMO); }
-
-    @Override
-    public int getBarColor(ItemStack s) { return 0x33DDFF; }
-
-    @Override
     public void appendHoverText(ItemStack s, TooltipContext ctx, List<Component> linhas, TooltipFlag flag) {
-        linhas.add(Component.literal("Energia: " + energia(s) + "/" + MAXIMO));
+        linhas.add(Component.literal("Energia infinita"));
     }
 }
