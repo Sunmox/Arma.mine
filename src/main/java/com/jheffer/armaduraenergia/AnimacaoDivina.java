@@ -1,5 +1,6 @@
 package com.jheffer.armaduraenergia;
 
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -8,6 +9,11 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 // Particulas e sons enquanto o Arco Divino junta energia.
 public class AnimacaoDivina {
@@ -15,14 +21,24 @@ public class AnimacaoDivina {
 
     static void carregando(ServerLevel level, Player player, int t) {
         Vec3 olhar = player.getLookAngle();
-        Vec3 foco = player.getEyePosition().add(olhar.scale(1.6)).add(0, -0.35, 0);
+        Vec3 direita = lateral(olhar);
+        Vec3 baixo = olhar.cross(direita).normalize();
+        Vec3 foco = player.getEyePosition().add(olhar.scale(1.5))
+                .add(direita.scale(0.9)).add(baixo.scale(0.75));
+
+        // A flecha de luz se forma, da cauda ate a ponta.
+        if (t % 2 == 0) {
+            Vec3 cauda = player.getEyePosition().add(olhar.scale(0.9))
+                    .add(direita.scale(0.65)).add(baixo.scale(0.55));
+            flecha(level, cauda, olhar, Math.min(1.0, t / (double) CHEIO));
+        }
 
         // Luz sendo sugada para o arco.
-        for (int i = 0; i < (t < CHEIO ? 3 : 2); i++) {
+        for (int i = 0; i < 1; i++) {
             Vec3 dir = new Vec3(level.random.nextGaussian(), level.random.nextGaussian(),
                     level.random.nextGaussian()).normalize();
-            Vec3 de = foco.add(dir.scale(1.4));
-            voar(level, ParticleTypes.END_ROD, de, dir.scale(-1), 0.11);
+            Vec3 de = foco.add(dir.scale(0.45));
+            voar(level, ParticleTypes.END_ROD, de, dir.scale(-1), 0.04);
         }
 
         // Circulo sagrado girando no chao.
@@ -40,7 +56,7 @@ public class AnimacaoDivina {
             for (int i = 0; i < 2; i++) {
                 double ang = t * 0.45 + i * Math.PI;
                 ponto(level, ParticleTypes.ELECTRIC_SPARK, player.getX() + Math.cos(ang) * 0.9,
-                        player.getY() + (t % 20) * 0.11, player.getZ() + Math.sin(ang) * 0.9);
+                        player.getY() + (t % 20) * 0.045, player.getZ() + Math.sin(ang) * 0.9);
             }
         }
 
@@ -50,7 +66,7 @@ public class AnimacaoDivina {
             for (int i = 0; i < 12; i++) {
                 double ang = i * Math.PI / 6 + t * 0.05;
                 ponto(level, ParticleTypes.END_ROD, player.getX() + Math.cos(ang) * 0.45,
-                        player.getY() + player.getBbHeight() + 0.55, player.getZ() + Math.sin(ang) * 0.45);
+                        player.getY() + player.getBbHeight() + 0.9, player.getZ() + Math.sin(ang) * 0.45);
             }
         }
 
@@ -58,7 +74,58 @@ public class AnimacaoDivina {
         if (t < CHEIO && t % 8 == 0) som(level, player, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2F, 0.6F + t * 0.025F);
         if (t == CHEIO) {
             som(level, player, SoundEvents.BEACON_POWER_SELECT, 1.0F, 1.4F);
-            level.sendParticles(ParticleTypes.FLASH, foco.x, foco.y, foco.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    private static final DustParticleOptions LUZ =
+            new DustParticleOptions(new Vector3f(0.75F, 0.92F, 1.0F), 0.45F);
+
+    private static Vec3 lateral(Vec3 olhar) {
+        Vec3 cima = Math.abs(olhar.y) > 0.99 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        return olhar.cross(cima).normalize();
+    }
+
+    // Desenha a flecha: haste, ponta e penas. "parte" vai de 0 a 1.
+    static void flecha(ServerLevel level, Vec3 cauda, Vec3 direcao, double parte) {
+        double total = 1.5;
+        Vec3 a = lateral(direcao);
+        Vec3 b = direcao.cross(a).normalize();
+        for (double d = 0; d <= total * parte; d += 0.1) {
+            Vec3 p = cauda.add(direcao.scale(d));
+            ponto(level, LUZ, p.x, p.y, p.z);
+        }
+        for (Vec3 eixo : new Vec3[]{a, a.scale(-1), b, b.scale(-1)}) {
+            for (int i = 1; i <= 3; i++) {
+                // penas na cauda
+                Vec3 pena = cauda.add(direcao.scale(0.15 - i * 0.05)).add(eixo.scale(i * 0.05));
+                ponto(level, LUZ, pena.x, pena.y, pena.z);
+                // a ponta so aparece com a carga cheia
+                if (parte >= 1.0) {
+                    Vec3 bico = cauda.add(direcao.scale(total - i * 0.09)).add(eixo.scale(i * 0.05));
+                    ponto(level, ParticleTypes.ELECTRIC_SPARK, bico.x, bico.y, bico.z);
+                }
+            }
+        }
+    }
+
+    // Flechas voando depois do disparo (so visual).
+    private record Voo(ServerLevel level, Vec3 pos, Vec3 direcao, double resta) {}
+    private static final List<Voo> VOOS = new ArrayList<>();
+
+    static void lancar(ServerLevel level, Vec3 de, Vec3 direcao, double distancia) {
+        if (distancia <= 0) return;
+        VOOS.add(new Voo(level, de, direcao, Math.min(distancia, 64.0)));
+    }
+
+    static void mover(ServerTickEvent.Post e) {
+        List<Voo> agora = new ArrayList<>(VOOS);
+        VOOS.clear();
+        for (Voo v : agora) {
+            flecha(v.level(), v.pos(), v.direcao(), 1.0);
+            double passo = 3.0;
+            if (v.resta() > passo) {
+                VOOS.add(new Voo(v.level(), v.pos().add(v.direcao().scale(passo)), v.direcao(), v.resta() - passo));
+            }
         }
     }
 
@@ -89,18 +156,11 @@ public class AnimacaoDivina {
         Vec3 b = olhar.cross(a).normalize();
         Vec3 inicio = player.getEyePosition();
         double alcance = player.pick(ArcoEnergia.ALCANCE, 1.0F, false).getLocation().distanceTo(inicio);
-        for (double d = 2.0; d < Math.min(alcance, 48.0); d += 0.5) {
+        for (double d = 8.0; d < Math.min(alcance, 48.0); d += 0.5) {
             double ang = d * 1.4;
             Vec3 p = inicio.add(olhar.scale(d))
                     .add(a.scale(Math.cos(ang) * 0.6)).add(b.scale(Math.sin(ang) * 0.6));
             ponto(level, ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z);
-        }
-        for (double d = 3.0; d <= 9.0; d += 3.0) {
-            for (int i = 0; i < 16; i++) {
-                double ang = i * Math.PI / 8;
-                Vec3 v = a.scale(Math.cos(ang)).add(b.scale(Math.sin(ang)));
-                voar(level, ParticleTypes.END_ROD, inicio.add(olhar.scale(d)), v, 0.12);
-            }
         }
         som(level, player, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.7F, 1.7F);
     }

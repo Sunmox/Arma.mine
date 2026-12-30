@@ -53,7 +53,7 @@ public class ArmaduraEnergia {
 
     private static DeferredItem<Item> peca(String nome, ArmorItem.Type tipo) {
         return ITEMS.register(nome, () -> new PecaArmadura(FERRO_ENERGIA, tipo, new Item.Properties()
-                .durability(tipo.getDurability(60))
+                .stacksTo(1)
                 .component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false).fireResistant().rarity(Rarity.EPIC)));
     }
 
@@ -65,6 +65,7 @@ public class ArmaduraEnergia {
         NeoForge.EVENT_BUS.addListener(this::reduzirDano);
         NeoForge.EVENT_BUS.addListener(PoderesDivinos::aoAtualizar);
         NeoForge.EVENT_BUS.addListener(PoderesDivinos::aoSair);
+        NeoForge.EVENT_BUS.addListener(AnimacaoDivina::mover);
     }
 
     private void abaCriativa(BuildCreativeModeTabContentsEvent e) {

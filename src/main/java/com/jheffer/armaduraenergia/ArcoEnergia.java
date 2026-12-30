@@ -100,10 +100,7 @@ public class ArcoEnergia extends Item {
         }
 
         double distancia = fim.distanceTo(inicio);
-        for (double d = 1.0; d < distancia; d += 0.7) {
-            Vec3 p = inicio.add(direcao.scale(d));
-            level.sendParticles(ParticleTypes.END_ROD, p.x, p.y - 0.15, p.z, 1, 0, 0, 0, 0);
-        }
+        AnimacaoDivina.lancar(level, inicio.add(direcao.scale(5.0)).add(0, -0.4, 0), direcao, distancia - 5.0);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.6F, 1.6F);
     }
